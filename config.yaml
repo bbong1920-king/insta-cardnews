@@ -98,6 +98,7 @@ accounts:
     threads:
       with_image: true
       affiliate_line: ""   # 제휴 링크 한 줄 (예: "韓国の交通カード・eSIMはこちら → https://..."). 비우면 안 붙임
+      affiliate_disclosure: "#PR"   # 제휴 링크가 있을 때 스레드 글 맨 앞에 붙는 광고 표시
     # 소재 후보. Claude 가 이 중에서 고르거나 비슷한 결의 소재를 제안한다 (최근 소재는 피함)
     topic_pool:
       - "식당: 직원 부르는 말 (저기요/사장님/이모님), 벨, 물·반찬은 셀프, 계산은 카운터"

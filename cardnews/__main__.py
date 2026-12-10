@@ -157,10 +157,13 @@ def build_guide_captions(cfg: dict, card: dict, image: dict, as_of: str) -> tupl
     footer_text = "\n".join(footer) + "\n\n" + tags
     caption = clip_text(card["caption_body"], IG_CAPTION_MAX - len(footer_text) - 4) + "\n\n" + footer_text
 
-    affiliate = cfg.get("threads", {}).get("affiliate_line", "")
+    threads_cfg = cfg.get("threads", {})
+    affiliate = threads_cfg.get("affiliate_line", "")
+    # 제휴 링크를 붙이면 광고 표시를 본문 맨 앞에 둔다 (일본 ステマ規制, 한국 공정위 지침)
+    th_header = f"{threads_cfg.get('affiliate_disclosure') or '#PR'}\n" if affiliate else ""
     th_footer = f"\n\n{affiliate}" if affiliate else ""
-    threads_text = clip_text(card["threads_text"], THREADS_MAX - len(th_footer)) + th_footer
-    return caption, threads_text
+    body = clip_text(card["threads_text"], THREADS_MAX - len(th_header) - len(th_footer))
+    return caption, th_header + body + th_footer
 
 
 def cmd_draft_guide(cfg: dict) -> None:
