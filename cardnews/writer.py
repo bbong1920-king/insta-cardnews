@@ -51,16 +51,23 @@ INT = {"type": "integer"}
 BOOL = {"type": "boolean"}
 
 
+# 사실 확인용 웹 검색 도구 (claude-code 방식에서만 쓴다)
+WEB_TOOLS = ("WebSearch", "WebFetch")
+
+
 def _ask(cfg: dict, system: str, text: str, schema: dict,
-         images: list[bytes] | None = None, max_tokens: int = 16000) -> dict:
+         images: list[bytes] | None = None, max_tokens: int = 16000, web: bool = False) -> dict:
+    """web=True 면 Claude 가 웹 검색으로 사실을 확인하면서 쓴다."""
     if cfg.get("llm", "claude-code") == "api":
+        if web:
+            text += "\n\n(웹 검색을 쓸 수 없습니다. 확인하지 못한 사실은 단정하지 말고 확인 필요 항목에 적으세요.)"
         return _ask_api(cfg, system, text, schema, images, max_tokens)
-    return _ask_cli(cfg, system, text, schema, images)
+    return _ask_cli(cfg, system, text, schema, images, web)
 
 
-def _ask_cli(cfg: dict, system: str, text: str, schema: dict, images: list[bytes] | None) -> dict:
+def _ask_cli(cfg: dict, system: str, text: str, schema: dict, images: list[bytes] | None, web: bool = False) -> dict:
     with tempfile.TemporaryDirectory() as tmp:
-        tools = ""
+        tools = ",".join(WEB_TOOLS) if web else ""
         if images:
             # CLI 에는 이미지를 직접 못 넘기므로 파일로 저장하고 Read 도구로 보게 한다
             names = []
@@ -68,7 +75,7 @@ def _ask_cli(cfg: dict, system: str, text: str, schema: dict, images: list[bytes
                 (Path(tmp) / f"{i}.jpg").write_bytes(data)
                 names.append(f"./{i}.jpg")
             text += "\n\n후보 이미지 파일 (Read 도구로 모두 열어서 보고 판단하세요): " + ", ".join(names)
-            tools = "Read"
+            tools = ",".join(filter(None, [tools, "Read"]))
 
         cmd = [
             _claude_bin(), "-p",
@@ -86,7 +93,7 @@ def _ask_cli(cfg: dict, system: str, text: str, schema: dict, images: list[bytes
             cmd += ["--effort", cfg["effort"]]
 
         proc = subprocess.run(cmd, input=text, capture_output=True, text=True,
-                              encoding="utf-8", cwd=tmp, timeout=900)
+                              encoding="utf-8", cwd=tmp, timeout=1500 if web else 900)
 
     try:
         result = json.loads(proc.stdout)

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1분 올리기</title>
+<style>
+  :root { --bg: #f4f5f7; --panel: #fff; --text: #16181d; --muted: #646a76; --line: #dcdfe5; --accent: #d9363e; --field: #fafbfc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --panel: #181b21; --text: #eceef2; --muted: #9aa1ae; --line: #2c313a; --accent: #ff6b6f; --field: #12151a; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.6 Pretendard, "Malgun Gothic", sans-serif; word-break: keep-all; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; display: grid; gap: 24px; }
+  h1 { font-size: 28px; line-height: 1.3; }
+  h2 { font-size: 21px; line-height: 1.35; }
+  h3 { font-size: 16px; }
+  .guide { color: var(--muted); padding-left: 20px; margin-top: 8px; }
+  article { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  header p, .hint { color: var(--muted); font-size: 14px; }
+  .cols { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+  img { width: 100%; border-radius: 8px; display: block; }
+  .posts { display: grid; gap: 20px; align-content: start; }
+  textarea { width: 100%; min-height: 150px; margin-top: 6px; padding: 12px; resize: vertical; font: inherit; font-size: 15px;
+             color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button, .btn { font: inherit; font-size: 15px; font-weight: 600; padding: 9px 16px; min-height: 44px; border-radius: 8px; cursor: pointer;
+                 border: 1px solid var(--line); background: transparent; color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
+  button.copy { background: var(--text); color: var(--panel); border-color: var(--text); }
+  button:hover, .btn:hover { border-color: var(--muted); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .notes { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 15px; }
+  .notes summary { cursor: pointer; font-weight: 600; }
+  .notes ul, .links { padding-left: 20px; }
+  .hint { margin-top: 14px; }
+  .links { font-size: 14px; }
+  a { color: inherit; }
+  .empty { display: none; }
+  main:not(:has(article)) .empty { display: block; }
+  main:not(:has(article)) .guide { display: none; }
+  @media (max-width: 760px) { article { padding: 16px; } .cols { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>1분 올리기</h1>
+    <ol class="guide">
+      <li>카드를 저장합니다.</li>
+      <li>글을 확인하고 필요하면 고친 뒤 복사합니다.</li>
+      <li>앱을 열어 카드를 넣고 글을 붙여 넣습니다.</li>
+    </ol>
+    <p class="empty">지금 올릴 카드가 없습니다. GitHub Actions 에서 카드를 만든 뒤 다시 열어 주세요.</p>
+  </div>
+{{cards}}
+</main>
+<script>
+  async function copyText(box) {
+    try {
+      await navigator.clipboard.writeText(box.value);
+    } catch {
+      box.select();
+      if (!document.execCommand("copy")) throw new Error("copy");
+    }
+  }
+  for (const post of document.querySelectorAll(".post")) {
+    const box = post.querySelector("textarea"), copy = post.querySelector(".copy"), open = post.querySelector(".open");
+    copy.addEventListener("click", async () => {
+      let label = "복사했습니다";
+      try { await copyText(box); } catch { label = "글을 직접 선택해 복사하세요"; }
+      copy.textContent = label;
+      setTimeout(() => { copy.textContent = "글 복사"; }, 2000);
+    });
+    // 화면에서 고친 글이 그대로 들어가도록 누르는 순간 주소를 만든다
+    if (open.dataset.intent) {
+      const update = () => { open.href = open.dataset.intent + encodeURIComponent(box.value); };
+      box.addEventListener("input", update);
+      update();
+    }
+    box.style.height = Math.min(box.scrollHeight + 4, 420) + "px";
+  }
+</script>
+</body>
+</html>

@@ -102,3 +102,57 @@ def unverified_numbers(card: dict, articles: list[dict]) -> list[str]:
         if value not in known and not (value < 10 and value == int(value)):
             missing.setdefault(value, match.group(0))
     return list(missing.values())
+
+
+# ── 일본어 슬라이드 카드 (한국 여행·생활 정보 계정) ──────────────
+
+GUIDE_ITEMS = (4, 6)
+GUIDE_LIMITS = {"title": 22, "cover_sub": 32, "heading": 18, "body": 95, "korean_text": 12, "reading": 20}
+GUIDE_CAPTION = (250, 1600)
+GUIDE_THREADS_MAX = 300
+_KANA = re.compile(r"[぀-ヿ]")
+_HANGUL = re.compile(r"[가-힣]")
+_COUNT = re.compile(r"(\d+)\s*選")
+
+
+def check_guide(card: dict) -> list[str]:
+    """일본어 슬라이드 카드의 글자 수, 항목 수, 언어를 점검한다."""
+    problems = []
+    lim = GUIDE_LIMITS
+    title = plain_headline(card["title"])
+    for name, text in (("title", title), ("cover_sub", card["cover_sub"])):
+        if len(text) > lim[name]:
+            problems.append(f"{name} が{len(text)}文字です。{lim[name]}文字以内にしてください。")
+
+    items = card["items"]
+    low, high = GUIDE_ITEMS
+    if not low <= len(items) <= high:
+        problems.append(f"items が{len(items)}個です。{low}〜{high}個にしてください。")
+    count = _COUNT.search(title)
+    if count and int(count.group(1)) != len(items):
+        problems.append(f"タイトルは「{count.group(0)}」ですが items は{len(items)}個です。数を合わせてください。")
+    for n, item in enumerate(items, 1):
+        for name in ("heading", "body", "korean_text", "reading"):
+            if len(item[name]) > lim[name]:
+                problems.append(f"items[{n}].{name} が{len(item[name])}文字です。{lim[name]}文字以内にしてください。")
+        if item["korean_text"] and not _HANGUL.search(item["korean_text"]):
+            problems.append(f"items[{n}].korean_text はハングルのまま書いてください（翻訳しない）。")
+        if item["korean_text"] and not item["reading"]:
+            problems.append(f"items[{n}].reading にカタカナの読みを書いてください。")
+        if not _KANA.search(item["body"]):
+            problems.append(f"items[{n}].body は日本語で書いてください。")
+
+    low, high = GUIDE_CAPTION
+    if not low <= len(card["caption_body"]) <= high:
+        problems.append(f"caption_body が{len(card['caption_body'])}文字です。{low}〜{high}文字にしてください。")
+    if "#" in card["caption_body"]:
+        problems.append("caption_body にハッシュタグを入れないでください（コードが付けます）。")
+    if len(card["threads_text"]) > GUIDE_THREADS_MAX:
+        problems.append(f"threads_text が{len(card['threads_text'])}文字です。{GUIDE_THREADS_MAX}文字以内にしてください。")
+    if not 2 <= len(card["hashtags"]) <= 3:
+        problems.append(f"hashtags は2〜3個にしてください（今{len(card['hashtags'])}個）。")
+    if not card["sources"]:
+        problems.append("sources に確認した公式情報のURLを1つ以上入れてください。")
+    if not _KANA.search(title + card["caption_body"]):
+        problems.append("タイトルとキャプションは日本語で書いてください。")
+    return problems

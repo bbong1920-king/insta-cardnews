@@ -5,7 +5,10 @@ from pathlib import Path
 import requests
 
 from . import checks
-from .config import env
+from .config import ROOT, env
+from .publish import PLATFORMS, image_paths, post_text
+
+COPY_BUTTON_MAX = 256  # 텔레그램 복사 버튼에 담을 수 있는 글자 수
 
 
 def enabled() -> bool:
@@ -33,15 +36,44 @@ def send_photo(path: Path, caption: str) -> dict:
         return _call("sendPhoto", files={"photo": f}, chat_id=env("TELEGRAM_CHAT_ID"), caption=caption[:1024])
 
 
+def send_album(paths: list[Path], caption: str, as_files: bool = False) -> None:
+    """여러 장을 한 묶음으로 보낸다 (텔레그램은 한 묶음에 10장까지)."""
+    kind = "document" if as_files else "photo"
+    for start in range(0, len(paths), 10):
+        chunk = paths[start:start + 10]
+        files = {f"f{i}": open(path, "rb") for i, path in enumerate(chunk)}
+        try:
+            media = [{"type": kind, "media": f"attach://f{i}"} for i in range(len(chunk))]
+            if start == 0:
+                # 파일 묶음은 마지막 파일 아래에, 사진 묶음은 첫 사진에 설명이 붙는다
+                media[-1 if as_files else 0]["caption"] = caption[:1024]
+            _call("sendMediaGroup", files=files, chat_id=env("TELEGRAM_CHAT_ID"), media=json.dumps(media))
+        finally:
+            for f in files.values():
+                f.close()
+
+
+def send_cards(entry: dict, caption: str, as_files: bool = False) -> None:
+    paths = [ROOT / p for p in image_paths(entry)]
+    if len(paths) > 1:
+        send_album(paths, caption, as_files)
+    elif as_files:
+        with open(paths[0], "rb") as f:
+            _call("sendDocument", files={"document": f}, chat_id=env("TELEGRAM_CHAT_ID"), caption=caption[:1024])
+    else:
+        send_photo(paths[0], caption)
+
+
 def send_preview(entry: dict, needs_approval: bool) -> int:
     card = entry["card"]
     head = "🆕 승인 대기" if needs_approval else "🤖 자동 게시 예정"
+    label = f"[{entry['label']}] " if entry.get("label") else ""
     notes = []
     if card["sensitive"]:
-        notes.append("⚠️ 민감한 뉴스로 분류됨")
+        notes.append("⚠️ 민감한 내용으로 분류됨")
     if card["fact_notes"]:
         notes.append(f"🔎 확인 필요: {card['fact_notes']}")
-    send_photo(Path(entry["image_path"]), f"{head} · {entry['id']}\n{entry['story']}\n\n" + "\n".join(notes))
+    send_cards(entry, f"{head} · {label}{entry['id']}\n{entry['story']}\n\n" + "\n".join(notes))
 
     buttons = None
     if needs_approval:
@@ -57,12 +89,35 @@ def send_preview(entry: dict, needs_approval: bool) -> int:
     headline = checks.plain_headline(card["headline"])
     others = [c for c in map(checks.plain_headline, card["headline_candidates"]) if c != headline]
     candidates = "\n\n[다른 제목 후보]\n" + "\n".join(f"- {c}" for c in others) if others else ""
+    # 일본어 카드는 승인자가 판단할 수 있게 한국어 요약과 검토 메모를 앞에 둔다
+    if card.get("ko_summary"):
+        warnings += f"[한국어 요약]\n{card['ko_summary']}\n\n"
+    if card.get("review_notes"):
+        warnings += "[일본어 검토 메모]\n" + "\n".join(f"- {n}" for n in card["review_notes"]) + "\n\n"
     msg = send_text(
         f"{warnings}[인스타 설명글]\n{entry['caption']}\n\n[스레드]\n{entry['threads_text']}"
         f"{candidates}\n\n[원문]\n{links}",
         buttons,
     )
     return msg["message_id"]
+
+
+def send_manual(entry: dict, platforms: list[str]) -> None:
+    """자동 게시가 연결되지 않은 플랫폼에 휴대폰으로 바로 올릴 수 있게 카드와 글을 보낸다."""
+    names = ", ".join(PLATFORMS[p]["name"] for p in platforms)
+    label = f"[{entry['label']}] " if entry.get("label") else ""
+    count = len(image_paths(entry))
+    order = f"\n{count}장을 순서대로 골라 한 게시물로 올리세요." if count > 1 else ""
+    # 사진으로 보내면 화질이 떨어지므로 파일로 보낸다
+    send_cards(entry, f"📋 {label}직접 올리기: {names}\n카드를 저장하고, 아래 글을 복사해 올리세요.{order}",
+               as_files=True)
+    for platform in platforms:
+        text, info = post_text(entry, platform), PLATFORMS[platform]
+        row = [{"text": f"{info['name']} 열기", "url": info["url"]}]
+        if len(text) <= COPY_BUTTON_MAX:
+            row.insert(0, {"text": "글 복사", "copy_text": {"text": text}})
+        # 길게 눌러 그대로 복사할 수 있도록 메시지에는 글만 담는다
+        send_text(text, [row])
 
 
 def get_updates(offset: int, wait: int = 0) -> list[dict]:

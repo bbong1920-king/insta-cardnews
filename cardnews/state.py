@@ -3,7 +3,7 @@ GitHub Actions 에서는 매 실행 후 이 파일을 커밋해서 다음 실행
 import json
 import time
 
-from .config import DATA_DIR
+from .config import DATA_DIR, DEFAULT_ACCOUNT
 
 STATE_FILE = DATA_DIR / "state.json"
 
@@ -20,15 +20,19 @@ def save(state: dict) -> None:
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def posted_links(state: dict) -> set[str]:
+def _of(entries: list[dict], account: str) -> list[dict]:
+    return [e for e in entries if e.get("account", DEFAULT_ACCOUNT) == account]
+
+
+def posted_links(state: dict, account: str = DEFAULT_ACCOUNT) -> set[str]:
     links = set()
-    for p in state["posted"] + list(state["pending"].values()):
+    for p in _of(state["posted"] + list(state["pending"].values()), account):
         links.update(p.get("links", []))
     return links
 
 
-def recent_titles(state: dict, n: int = 40) -> list[str]:
-    entries = state["posted"][-n:] + list(state["pending"].values())
+def recent_titles(state: dict, account: str = DEFAULT_ACCOUNT, n: int = 40) -> list[str]:
+    entries = _of(state["posted"], account)[-n:] + _of(list(state["pending"].values()), account)
     return [p["story"] for p in entries if p.get("story")]
 
 
