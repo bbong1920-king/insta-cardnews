@@ -42,7 +42,7 @@ TOPIC_SCHEMA = _obj({
 })
 
 
-def pick_topic(cfg: dict, recent: list[str]) -> dict:
+def pick_topic(cfg: dict, recent: list[str], avoid: str = "") -> dict:
     month = datetime.now(KST).strftime("%Y년 %m월")
     pool = "\n".join(f"- {t}" for t in cfg.get("topic_pool", []))
     text = (
@@ -50,6 +50,7 @@ def pick_topic(cfg: dict, recent: list[str]) -> dict:
         "소재 후보 (여기서 고르거나, 같은 결의 더 좋은 소재를 제안해도 됩니다):\n"
         f"{pool or '- (없음)'}\n\n"
         "최근 게시한 소재 (겹치지 않게):\n" + ("\n".join(f"- {t}" for t in recent) or "- (없음)")
+        + avoid
     )
     return _ask(cfg, TOPIC_SYSTEM, text, TOPIC_SCHEMA, max_tokens=4000)
 
@@ -161,13 +162,13 @@ def _fix(cfg: dict, system: str, text: str, card: dict, problems: list[str]) -> 
         return card
 
 
-def write_guide(cfg: dict, topic: dict) -> dict:
-    text = _topic_text(topic)
-    card = _ask(cfg, GUIDE_SYSTEM, text, GUIDE_SCHEMA, web=True)
+def write_guide(cfg: dict, topic: dict, taste: str = "") -> dict:
+    text = _topic_text(topic)  # 검토자에게는 참고자료 없이 소재만 준다
+    card = _ask(cfg, GUIDE_SYSTEM, text + taste, GUIDE_SCHEMA, web=True)
     problems = checks.check_guide(card)
     if problems:
         print(f"[guide] 다시 작성: {problems}")
-        card = _fix(cfg, GUIDE_SYSTEM, text, card, problems)
+        card = _fix(cfg, GUIDE_SYSTEM, text + taste, card, problems)
 
     notes, sensitive = [], False
     if cfg.get("review", True):

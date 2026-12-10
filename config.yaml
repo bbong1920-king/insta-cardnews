@@ -18,6 +18,10 @@ approval: true
 # 카드를 보낸 뒤 버튼 응답을 기다리는 시간(분). 이 안에 누르면 바로 게시
 approval_wait_minutes: 40
 
+# 승인해서 올린 최근 카드 몇 개를 다음 글쓰기의 말투 참고자료로 보여 줄지 (0 = 끔)
+# 텔레그램에서 '버리기'를 누른 카드 제목은 비슷한 방향을 피하도록 함께 알려 준다
+taste_examples: 3
+
 # 토큰을 등록한 곳은 자동 게시, 나머지는 직접 올리기(1분 올리기)로 동작. facebook 도 추가 가능
 platforms: [instagram, threads]
 

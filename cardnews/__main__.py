@@ -87,6 +87,7 @@ def save_draft(cfg: dict, st: dict, entry: dict) -> None:
     entry.update(account=cfg["account"], label=cfg["label"], created=int(time.time()), attempts=0)
     needs_approval = cfg.get("approval", True) or entry["card"]["sensitive"]
     entry["status"] = "waiting" if needs_approval else "approved"
+    entry["auto"] = not needs_approval  # 운영자가 고르지 않은 카드는 글쓰기 참고자료에서 뺀다
     if telegram.enabled():
         entry["tg_message_id"] = telegram.send_preview(entry, needs_approval)
     elif needs_approval:
@@ -106,7 +107,8 @@ def cmd_draft(cfg: dict) -> None:
         print("[draft] 수집된 헤드라인이 없습니다")
         return state.save(st)
 
-    pick = writer.select_story(cfg, items, state.recent_titles(st, cfg["account"]))
+    liked, rejected = state.taste(st, cfg["account"], cfg.get("taste_examples", 3))
+    pick = writer.select_story(cfg, items, state.recent_titles(st, cfg["account"]), writer.rejected_stories(rejected))
     if pick["skip"] or not pick["related"]:
         print(f"[draft] 오늘은 건너뜀: {pick['why']}")
         return state.save(st)
@@ -120,7 +122,7 @@ def cmd_draft(cfg: dict) -> None:
             it = {**it, "source": it["link"].split("/")[2].removeprefix("www.")}
         articles.append({**it, "text": article.fetch_text(it["link"])})
 
-    card = writer.write_card(cfg, pick["story"], articles)
+    card = writer.write_card(cfg, pick["story"], articles, writer.taste_text(liked, rejected))
     print(f"[draft] 제목: {card['headline']}")
 
     card_id = new_card_id(cfg)
@@ -166,9 +168,10 @@ def cmd_draft_guide(cfg: dict) -> None:
     st = state.load()
     expire_pending(cfg, st)
 
-    topic = guide.pick_topic(cfg, state.recent_titles(st, cfg["account"]))
+    liked, rejected = state.taste(st, cfg["account"], cfg.get("taste_examples", 3))
+    topic = guide.pick_topic(cfg, state.recent_titles(st, cfg["account"]), writer.rejected_stories(rejected))
     print(f"[draft] 소재: {topic['topic_ko']} ({topic['why']})")
-    card = guide.write_guide(cfg, topic)
+    card = guide.write_guide(cfg, topic, writer.taste_text(liked, rejected))
     print(f"[draft] 제목: {card['title']}")
 
     card_id = new_card_id(cfg)
@@ -212,7 +215,7 @@ def handle_telegram(st: dict, wait: int = 0) -> None:
             entry["status"] = "approved"
             telegram.answer(cq["id"], "승인! 곧 게시합니다")
         elif action == "reject":
-            del st["pending"][card_id]
+            state.mark_rejected(st, card_id)
             telegram.answer(cq["id"], "버렸습니다")
         telegram.clear_buttons(cq["message"]["message_id"])
 

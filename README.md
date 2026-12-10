@@ -132,6 +132,7 @@ Claude Pro/Max 구독으로 돌리기 때문에 API 요금이 들지 않습니�
 | `threads.with_image` | `false` 로 바꾸면 스레드에 카드 없이 글만 게시 |
 | 카드 생성 시간 | `.github/workflows/draft.yml` 의 `cron` (UTC 기준, 한국시간에서 9시간 빼기). GitHub 예약 실행은 30분~몇 시간 늦게 시작될 수 있어 정확한 시각은 보장되지 않음 |
 | `approval_wait_minutes` | 미리보기를 보낸 뒤 버튼을 기다리는 시간(분). 늘리면 `draft.yml` 의 `timeout-minutes` 도 함께 늘리기 |
+| `taste_examples` | 승인해서 올린 최근 카드 몇 개를 다음 글쓰기의 말투 참고자료로 쓸지 (기본 3, 0 = 끔). [❌ 버리기]를 누른 카드 제목과 소재는 비슷한 방향을 피하도록 함께 알려 줌. 계정별로 따로 쌓임 |
 
 ## 로컬에서 테스트
 

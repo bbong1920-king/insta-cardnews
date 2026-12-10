@@ -132,6 +132,41 @@ def _ask_api(cfg: dict, system: str, text: str, schema: dict,
     return json.loads(text)
 
 
+# ── 운영자 취향: 승인한 카드와 버린 카드 ───────────────────
+
+def _cut(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def taste_text(liked: list[dict], rejected: list[dict]) -> str:
+    """승인해서 올린 카드를 문체 참고자료로, 버린 카드 제목을 피할 방향으로 프롬프트 끝에 붙인다."""
+    parts = []
+    if liked:
+        lines = ["운영자가 승인해서 실제로 올린 최근 카드입니다. 제목 길이, 말투, 설명글 구성, 스레드 말투를 맞추는 참고로만 쓰세요.",
+                 "내용과 문장을 베끼지 마세요. 예시에 나온 사실은 이번 카드에 쓰지 마세요."]
+        for i, e in enumerate(liked, 1):
+            card = e["card"]
+            lines.append(f"[예시 {i}] 제목: {card.get('headline', '')} / 부제: {card.get('subheadline', '')}")
+            if card.get("items"):
+                lines.append("  항목: " + " / ".join(it.get("heading", "") for it in card["items"]))
+            lines.append(f"  설명글 앞부분: {_cut(card.get('caption_body') or e.get('caption', ''), 300)}")
+            lines.append(f"  스레드: {_cut(card.get('threads_text') or e.get('threads_text', ''), 200)}")
+        parts.append("\n".join(lines))
+    if rejected:
+        parts.append("운영자가 버린 카드 제목입니다. 비슷한 제목 방향이나 각도는 피하세요:\n"
+                     + "\n".join(f"- {r['headline'] or r['story']}" for r in rejected))
+    return ("\n\n" + "\n\n".join(parts)) if parts else ""
+
+
+def rejected_stories(rejected: list[dict]) -> str:
+    """소재 고르기용: 운영자가 버린 소재 목록."""
+    stories = [r["story"] for r in rejected if r.get("story")]
+    if not stories:
+        return ""
+    return "\n\n운영자가 버린 소재 (비슷한 소재는 우선순위를 낮추세요):\n" + "\n".join(f"- {t}" for t in stories)
+
+
 # ── 1단계: 뉴스 선정 ─────────────────────────────────────
 
 SELECT_SYSTEM = """당신은 한국 인스타그램/스레드 '해외 화제 뉴스' 계정의 편집장입니다.
@@ -155,7 +190,7 @@ SELECT_SCHEMA = _obj({
 })
 
 
-def select_story(cfg: dict, items: list[dict], recent: list[str]) -> dict:
+def select_story(cfg: dict, items: list[dict], recent: list[str], avoid: str = "") -> dict:
     lines = []
     for it in items:
         extra = f" [▲{it['score']} 💬{it['comments']}]" if "score" in it else ""
@@ -163,6 +198,7 @@ def select_story(cfg: dict, items: list[dict], recent: list[str]) -> dict:
     content = (
         "최근 게시한 뉴스 (중복 금지):\n"
         + ("\n".join(f"- {t}" for t in recent) or "- (없음)")
+        + avoid
         + "\n\n헤드라인 목록:\n"
         + "\n".join(lines)
     )
@@ -233,12 +269,12 @@ WRITE_SCHEMA = _obj({
 })
 
 
-def write_card(cfg: dict, story: str, articles: list[dict]) -> dict:
+def write_card(cfg: dict, story: str, articles: list[dict], taste: str = "") -> dict:
     parts = [f"사건: {story}\n"]
     for a in articles:
         body = a["text"] or f"(본문 추출 실패, 요약만) {a['summary']}"
         parts.append(f"=== {a['source']}: {a['title']}\n{body}\n")
-    text = "\n".join(parts)
+    text = "\n".join(parts) + taste
     card = _ask(cfg, WRITE_SYSTEM, text, WRITE_SCHEMA)
 
     problems = checks.check_card(card)
