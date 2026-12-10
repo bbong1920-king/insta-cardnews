@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+KR:wght@700;900&display=block">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --accent: {{accent}}; --ink: #1f2330; --paper: #fff8f0; --muted: #6b6f7b; }
+  body {
+    width: 1080px; background: #222;
+    font-family: "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo", sans-serif;
+    -webkit-font-smoothing: antialiased; line-break: strict; word-break: normal;
+  }
+  [lang="ko"] { font-family: "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif; word-break: keep-all; }
+
+  .slide {
+    position: relative; width: 1080px; height: 1350px; overflow: hidden;
+    background: var(--paper); color: var(--ink);
+  }
+  .foot {
+    position: absolute; left: 72px; right: 72px; bottom: 56px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 26px; font-weight: 700; color: var(--muted);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+
+  /* 표지 */
+  .cover { background: #101218; color: #fff; }
+  .cover .photo {
+    position: absolute; inset: 0 0 auto 0; height: 820px;
+    background: {{photo_bg}}; background-size: cover; background-position: center 40%;
+  }
+  .cover .photo::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16,18,24,.45) 0%, rgba(16,18,24,0) 25%,
+                rgba(16,18,24,0) 50%, rgba(16,18,24,.9) 88%, #101218 100%);
+  }
+  .cover.no-photo .photo {
+    background: radial-gradient(110% 80% at 85% 5%, var(--accent) 0%, #2a2f45 45%, #101218 100%);
+    opacity: .9;
+  }
+  .cover .top {
+    position: absolute; top: 60px; left: 72px; right: 72px; z-index: 2;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .badge {
+    font-size: 34px; font-weight: 900; padding: 12px 30px; border-radius: 12px;
+    background: var(--accent); color: #fff; letter-spacing: 2px;
+  }
+  .tag {
+    font-size: 28px; font-weight: 700; padding: 10px 24px; border-radius: 999px;
+    background: rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.4);
+  }
+  .cover .text { position: absolute; left: 72px; right: 72px; bottom: 170px; z-index: 2; }
+  .title {
+    font-size: 104px; font-weight: 900; line-height: 1.2; letter-spacing: -2px;
+    white-space: pre-line; max-height: 380px; overflow: hidden;
+  }
+  .cover-sub { margin-top: 28px; font-size: 40px; font-weight: 700; color: rgba(255,255,255,.82); }
+  .cover .foot { color: rgba(255,255,255,.75); }
+  .swipe { color: #fff; }
+  .credit {
+    position: absolute; top: 776px; right: 72px; z-index: 2; max-width: 900px;
+    font-size: 18px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* 항목 */
+  .item .num {
+    position: absolute; top: 96px; left: 72px;
+    font-size: 120px; font-weight: 900; line-height: 1; color: var(--accent);
+  }
+  .item .heading {
+    position: absolute; top: 250px; left: 72px; right: 72px;
+    font-size: 72px; font-weight: 900; line-height: 1.3; letter-spacing: -1px; max-height: 200px; overflow: hidden;
+  }
+  .item .content { position: absolute; top: 470px; left: 72px; right: 72px; bottom: 150px; }
+  .sign {
+    display: inline-flex; flex-direction: column; gap: 10px; margin-bottom: 52px;
+    padding: 30px 46px; border-radius: 20px; background: var(--ink); color: #fff;
+    box-shadow: 0 14px 0 rgba(0,0,0,.08);
+  }
+  .sign .ko { font-size: 76px; font-weight: 900; line-height: 1.15; }
+  .sign .reading { font-size: 32px; font-weight: 700; color: rgba(255,255,255,.7); }
+  .body { font-size: 46px; font-weight: 500; line-height: 1.7; max-height: 560px; overflow: hidden; }
+
+  /* 정리 */
+  .summary .head { position: absolute; top: 96px; left: 72px; font-size: 76px; font-weight: 900; }
+  .summary .head span { color: var(--accent); }
+  .summary ol { position: absolute; top: 240px; left: 72px; right: 72px; list-style: none; }
+  .summary li {
+    display: flex; gap: 22px; align-items: baseline; padding: 22px 0;
+    border-bottom: 2px solid rgba(31,35,48,.1); font-size: 42px; font-weight: 700;
+  }
+  .summary li b { color: var(--accent); font-weight: 900; min-width: 56px; }
+  .tip {
+    position: absolute; left: 72px; right: 72px; bottom: 300px;
+    padding: 30px 38px; border-radius: 20px; background: #fff; border: 3px solid var(--accent);
+    font-size: 36px; font-weight: 700; line-height: 1.5;
+  }
+  .meta { position: absolute; left: 72px; right: 72px; bottom: 150px; font-size: 24px; line-height: 1.6; color: var(--muted); }
+  .cta { color: var(--ink); font-weight: 900; font-size: 30px; }
+</style>
+</head>
+<body>
+{{slides}}
+<script>
+  // 글이 넘치면 들어갈 때까지 글자 크기를 줄인다 (일본어 제목은 금방 넘친다)
+  const fit = (el, limit, min) => {
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollHeight > limit && size > min) {
+      size -= 2;
+      el.style.fontSize = size + "px";
+    }
+  };
+  window.fitAll = () => {
+    document.querySelectorAll(".title").forEach(el => fit(el, 380, 64));
+    document.querySelectorAll(".heading").forEach(el => fit(el, 200, 48));
+    document.querySelectorAll(".body").forEach(el => fit(el, el.closest(".content").clientHeight - el.offsetTop, 34));
+    document.querySelectorAll(".summary ol").forEach(el => {
+      const items = el.querySelectorAll("li");
+      let size = 42;
+      while (el.offsetTop + el.scrollHeight > 1350 - 330 && size > 28) {
+        size -= 2;
+        items.forEach(li => { li.style.fontSize = size + "px"; li.style.padding = (size * .45) + "px 0"; });
+      }
+    });
+  };
+</script>
+</body>
+</html>

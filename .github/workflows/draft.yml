@@ -1,12 +1,20 @@
 name: 카드뉴스 만들기
 
 on:
-  # 텔레그램 연결 전까지 자동 생성을 멈춤. 다시 켜려면 아래 네 줄 맨 앞의 "# "(샵과 공백)를 지운다
+  # 텔레그램 연결 전까지 자동 생성을 멈춤. 다시 켜려면 아래 줄 맨 앞의 "# "(샵과 공백)를 지운다
   # schedule:
-  #   # 한국시간 06:30, 16:30 에 만들어 08:00, 18:00 전에 승인하고 게시 (GitHub 는 UTC 기준)
+  #   # 한국 계정: 한국시간 06:30, 16:30 에 만들어 08:00, 18:00 전에 승인하고 게시 (GitHub 는 UTC 기준)
   #   - cron: "30 21 * * *"
   #   - cron: "30 7 * * *"
-  workflow_dispatch: {}   # Actions 탭에서 수동 실행 가능
+  #   # 일본 계정: 한국시간 17:30 에 만들어 19:00(일본 퇴근 후) 전에 승인하고 게시
+  #   - cron: "30 8 * * *"
+  workflow_dispatch:   # Actions 탭에서 수동 실행 가능
+    inputs:
+      account:
+        description: "계정 (ko = 한국 뉴스, ja = 일본 여행·생활 정보)"
+        default: ko
+        type: choice
+        options: [ko, ja]
 
 concurrency:
   group: cardnews
@@ -28,8 +36,15 @@ jobs:
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
       IG_USER_ID: ${{ secrets.IG_USER_ID }}
       THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      IG_ACCESS_TOKEN_JA: ${{ secrets.IG_ACCESS_TOKEN_JA }}
+      IG_USER_ID_JA: ${{ secrets.IG_USER_ID_JA }}
+      THREADS_ACCESS_TOKEN_JA: ${{ secrets.THREADS_ACCESS_TOKEN_JA }}
       REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
       REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+      # 수동 실행은 고른 계정, 예약 실행은 08:30 UTC 만 일본 계정
+      ACCOUNT: ${{ inputs.account || (github.event.schedule == '30 8 * * *' && 'ja') || 'ko' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +59,7 @@ jobs:
           sudo apt-get install -y -q fonts-noto-cjk
 
       - name: 카드 생성
-        run: python -m cardnews draft
+        run: python -m cardnews draft "$ACCOUNT"
 
       - name: 카드 이미지 저장 (인스타가 가져갈 공개 URL 만들기)
         run: |

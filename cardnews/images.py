@@ -98,6 +98,12 @@ def from_commons(cfg: dict, card: dict) -> dict | None:
     if idx < 0:
         return None
     c = candidates[idx]
+    if cfg.get("language") == "ja":
+        return {
+            "data": c["data"],
+            "credit": f"写真 · {c['author']} / Wikimedia Commons ({c['license']})",
+            "caption_credit": f"写真: {c['author']}, {c['license']}, via Wikimedia Commons ({c['page_url']})",
+        }
     return {
         "data": c["data"],
         "credit": f"자료사진 · {c['author']} / Wikimedia Commons ({c['license']})",
